@@ -1,0 +1,85 @@
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+import os
+import requests
+from dotenv import load_dotenv
+from supabase import create_client, Client
+from google import genai
+
+load_dotenv()
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+ai_client = genai.Client(api_key=GEMINI_API_KEY)
+
+app = FastAPI()
+
+# Frontend ko connect karne ke liye CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], 
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class ChatRequest(BaseModel):
+    query: str
+
+@app.post("/chat")
+async def chat_endpoint(request: ChatRequest):
+    user_query = request.query
+    
+    try:
+        # 1. User ke sawal ko vector mein convert karna
+        embedding_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key={GEMINI_API_KEY}"
+        payload = {
+            "model": "models/gemini-embedding-001",
+            "content": {"parts": [{"text": user_query}]}
+        }
+        embed_res = requests.post(embedding_url, json=payload).json()
+        
+        if 'embedding' not in embed_res:
+            raise Exception("Embedding failed.")
+            
+        query_vector = embed_res['embedding']['values']
+
+        # 2. Supabase mein Similar text dhoondna (Threshold 0.3 rakha hai taake relevant data mile)
+        search_res = supabase.rpc(
+            'match_fiqh_pages',
+            {'query_embedding': query_vector, 'match_threshold': 0.3, 'match_count': 1}
+        ).execute()
+
+        if not search_res.data:
+            return {"reply": "Maazrat, is masle ka hawala filhal meri database (Namaz kay Ahkam) mein nahi mila."}
+
+        # 3. Database se mila hua text aur page number
+        best_match = search_res.data[0]
+        context_text = best_match['content']
+        page_num = best_match['page_number']
+
+        # 4. Gemini 3.6 Flash se strict jawab banwana
+        system_prompt = f"""
+        Tum DawateIslami ke AI chatbot ho. 
+        Niche diye gaye 'Fiqh Context' ko parh kar user ke sawal ka asaan Urdu (Roman English) mein jawab do.
+        Shariat ka masla hai isliye ghalti ki gunjaish nahi hai. 
+        Agar jawab sirf diye gaye context mein mojood nahi hai, to apni taraf se kuch mat likhna aur keh dena 'Mujhe iska theek ilm nahi'.
+        Jawab ke aakhir mein 'Reference: Namaz kay Ahkam, Page {page_num}' zaroor likhna.
+        
+        Fiqh Context:
+        {context_text}
+        """
+        
+        response = ai_client.models.generate_content(
+            model='gemini-3.6-flash',
+            contents=[system_prompt, f"User Query: {user_query}"]
+        )
+
+        return {"reply": response.text}
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
