@@ -101,7 +101,7 @@ async def chat_endpoint(request: ChatRequest):
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": f"User Query: {user_query}"}
             ],
-            model="llama3-8b-8192"
+            model="llama-3.1-8b-instant"
         )
 
         return {"reply": response.choices[0].message.content}
