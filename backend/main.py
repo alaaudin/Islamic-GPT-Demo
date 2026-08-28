@@ -7,7 +7,7 @@ import os
 import requests
 from dotenv import load_dotenv
 from supabase import create_client, Client
-from google import genai
+from groq import Groq
 
 load_dotenv()
 
@@ -16,7 +16,8 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-ai_client = genai.Client(api_key=GEMINI_API_KEY)
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+groq_client = Groq(api_key=GROQ_API_KEY)
 
 # Configure logging
 logging.basicConfig(
@@ -83,7 +84,7 @@ async def chat_endpoint(request: ChatRequest):
         context_text = best_match['content']
         page_num = best_match['page_number']
 
-        # 4. Gemini 3.6 Flash se strict jawab banwana
+        # 4. Groq se strict jawab banwana
         system_prompt = f"""
         Tum DawateIslami ke AI chatbot ho. 
         Niche diye gaye 'Fiqh Context' ko parh kar user ke sawal ka asaan Urdu (Roman English) mein jawab do.
@@ -95,12 +96,15 @@ async def chat_endpoint(request: ChatRequest):
         {context_text}
         """
         
-        response = ai_client.models.generate_content(
-            model='gemini-3.6-flash',
-            contents=[system_prompt, f"User Query: {user_query}"]
+        response = groq_client.chat.completions.create(
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": f"User Query: {user_query}"}
+            ],
+            model="llama-3.3-70b-versatile"
         )
 
-        return {"reply": response.text}
+        return {"reply": response.choices[0].message.content}
 
     except Exception as e:
         logger.error(f"Error in chat_endpoint: {e}", exc_info=True)
