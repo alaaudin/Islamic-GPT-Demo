@@ -22,16 +22,34 @@ PDF_FILE = "namaz-kay-ahkam.pdf"
 OUTPUT_JSON = "extracted_pages.json"
 
 def extract_scanned_pdf_with_gemini(pdf_path):
-    print(f"\n--- PDF Extraction Started (Gemini) ---")
+    print(f"\n--- PDF Extraction Started (Smart Resume) ---")
     
     doc = fitz.open(pdf_path)
+    total_pdf_pages = len(doc)
+    
+    # Pehle se mojood data load karna taake wahan se aage shuru ho
     extracted_data = []
+    start_page_index = 0
     
-    # User requirement ke mutabiq 23 pages ki limit
-    total_pages = min(21, len(doc)) 
+    if os.path.exists(OUTPUT_JSON):
+        with open(OUTPUT_JSON, "r", encoding="utf-8") as f:
+            try:
+                extracted_data = json.load(f)
+                start_page_index = len(extracted_data) 
+                print(f"Database mein {start_page_index} pages pehle se hain. Page {start_page_index + 1} se start kar rahe hain...")
+            except json.JSONDecodeError:
+                print("JSON file khali ya corrupt hai, zero se start kar rahe hain.")
     
-    for page_num in range(total_pages):
-        print(f"[{page_num + 1}/{total_pages}] Extracting text...", end=" ", flush=True)
+    # Agle 50 pages ka target (tum chaho toh isay barha sakte ho)
+    pages_to_process_now = 50
+    end_page_index = min(start_page_index + pages_to_process_now, total_pdf_pages)
+    
+    if start_page_index >= total_pdf_pages:
+        print("Poori kitab already extract ho chuki hai!")
+        return
+
+    for page_num in range(start_page_index, end_page_index):
+        print(f"[{page_num + 1}/{total_pdf_pages}] Extracting text...", end=" ", flush=True)
         
         page = doc.load_page(page_num)
         pix = page.get_pixmap(dpi=150) 
@@ -42,7 +60,7 @@ def extract_scanned_pdf_with_gemini(pdf_path):
         
         success = False
         retries = 0
-        max_retries = 4 # Infinite loop se bachne ke liye 4 dafa try karega
+        max_retries = 4 
         
         while not success and retries < max_retries:
             try:
@@ -56,7 +74,6 @@ def extract_scanned_pdf_with_gemini(pdf_path):
                     "content": response.text.strip()
                 })
                 
-                # LIVE SAVE: Har page ke foran baad JSON update hoga
                 with open(OUTPUT_JSON, "w", encoding="utf-8") as f:
                     json.dump(extracted_data, f, ensure_ascii=False, indent=4)
                     
@@ -75,9 +92,9 @@ def extract_scanned_pdf_with_gemini(pdf_path):
                     break
         
         if not success:
-            print(f"\n   -> Page {page_num + 1} skipped due to continuous API limits.")
+            print(f"\n   -> Page {page_num + 1} skipped.")
                 
-    print(f"\nSuccess! Process finished. Data '{OUTPUT_JSON}' mein mehfooz hai.")
+    print(f"\nSuccess! Batch complete. Data '{OUTPUT_JSON}' mein mehfooz hai.")
 
 if __name__ == "__main__":
     extract_scanned_pdf_with_gemini(PDF_FILE)

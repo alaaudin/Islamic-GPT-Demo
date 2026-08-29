@@ -497,6 +497,19 @@
         }
 
         /* === Typing Indicator === */
+        .typing-indicator-wrapper {
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+            position: absolute;
+            bottom: 120px;
+            left: 0;
+            right: 0;
+            padding: 0 40px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
         .typing-indicator {
             display: flex;
             gap: 6px;
@@ -551,7 +564,15 @@
                 height: auto;
                 border-left: none;
                 border-bottom: 1px solid var(--glass-border);
-                padding: 16px;
+                padding: 10px 15px;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+
+            .new-chat-btn {
+                padding: 10px 15px;
+                font-size: 1rem;
             }
 
             .history-list {
@@ -560,10 +581,27 @@
 
             /* Hide history on mobile to save space */
             .settings-area {
-                margin-top: 15px;
-                padding-top: 15px;
+                margin-top: 0;
+                padding-top: 0;
+                border-top: none;
                 flex-direction: row;
-                flex-wrap: wrap;
+                align-items: center;
+                gap: 15px;
+            }
+
+            .premium-select {
+                width: 110px;
+                padding: 6px 10px;
+                font-size: 0.9rem;
+            }
+            
+            .setting-row span {
+                display: none;
+            }
+
+            .main-content {
+                height: auto;
+                min-height: 0;
             }
 
             .chat-container {
@@ -586,6 +624,15 @@
             .message-body-container {
                 gap: 15px;
             }
+            
+            .typing-indicator-wrapper {
+                bottom: 80px;
+                padding: 0 20px;
+            }
+            
+            .top-bar {
+                display: none;
+            }
         }
     </style>
 </head>
@@ -606,14 +653,7 @@
             </button>
 
             <div class="history-list">
-                <div class="history-group-title">پچھلے 7 دن</div>
-                <div class="history-item" onclick="loadChat('مصنوعی ذہانت کے فائدے')">مصنوعی ذہانت کے فائدے</div>
-                <div class="history-item" onclick="loadChat('وقت کا صحیح استعمال')">وقت کا صحیح استعمال</div>
-                <div class="history-item" onclick="loadChat('نئے کاروبار کا آغاز')">نئے کاروبار کا آغاز</div>
-
-                <div class="history-group-title">پچھلا مہینہ</div>
-                <div class="history-item" onclick="loadChat('صحت مند زندگی کے اصول')">صحت مند زندگی کے اصول</div>
-                <div class="history-item" onclick="loadChat('پروگرامنگ کیسے سیکھیں؟')">پروگرامنگ کیسے سیکھیں؟</div>
+                <!-- Recent chats will appear here -->
             </div>
 
             <div class="settings-area">
@@ -648,8 +688,7 @@
             </div>
 
             <!-- Typing Indicator -->
-            <div
-                style="max-width: 900px; margin: 0 auto; width: 100%; position: absolute; bottom: 120px; left: 0; right: 0; padding: 0 40px; pointer-events: none;">
+            <div class="typing-indicator-wrapper">
                 <div class="typing-indicator" id="typingIndicator">
                     <div class="dot"></div>
                     <div class="dot"></div>
